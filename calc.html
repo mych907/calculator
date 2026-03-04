@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⚡ Calc</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0a0a0a;--bg2:#0d0d0d;--border:#1a1a1a;--dim:#333;--dimmer:#222;--text:#e0e0e0;--accent:#f59e0b;--green:#22c55e;--red:#ef4444;--purple:#c4b5fd;--blue:#2563eb}
+body{background:var(--bg);color:var(--text);font-family:'IBM Plex Mono','Fira Code','SF Mono','Consolas',monospace;font-size:14px;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+#topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--bg2);flex-shrink:0}
+#topbar .left{display:flex;align-items:center;gap:12px}
+#topbar .title{color:var(--accent);font-weight:700;font-size:13px;letter-spacing:.08em}
+.btn{background:#1a1a1a;color:#666;border:1px solid #2a2a2a;border-radius:4px;padding:2px 9px;font-size:11px;cursor:pointer;font-family:inherit;font-weight:600;letter-spacing:.05em;transition:all .15s}
+.btn.on{background:#b45309;color:#fff;border-color:#d97706}
+.btn-blue.on{background:#1e3a5f;color:#93c5fd;border-color:var(--blue)}
+.btn:hover{border-color:#444}
+.btn-ghost{background:transparent;border:none;color:#444;cursor:pointer;font-family:inherit;font-size:11px;padding:2px 8px;letter-spacing:.05em}
+#history{flex:1;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:3px}
+#history::-webkit-scrollbar{width:4px}
+#history::-webkit-scrollbar-thumb{background:#222;border-radius:2px}
+.h-expr{display:flex;align-items:baseline;gap:8px}
+.h-expr .prompt{color:var(--dim);user-select:none}
+.h-expr .ex{color:var(--purple)}
+.h-res{padding-left:18px;font-weight:600;color:var(--green);cursor:pointer}
+.h-res:hover{text-decoration:underline}
+.h-err{padding-left:18px;font-size:12px;color:var(--red);opacity:.8}
+#empty{color:#2a2a2a;text-align:center;padding-top:60px;user-select:none;line-height:1.8}
+#empty .icon{font-size:28px;opacity:.4;margin-bottom:8px}
+#empty .sub{color:#262626;font-size:12px;margin-top:4px}
+#inputarea{border-top:1px solid var(--border);padding:12px 16px;flex-shrink:0;background:var(--bg2)}
+#preview{height:18px;font-size:12px;color:#4a6741;padding-left:18px;margin-bottom:6px;opacity:0;transition:opacity .1s}
+#preview.show{opacity:1}
+#inputrow{display:flex;align-items:center;gap:8px}
+#inputrow .prompt{color:var(--accent);font-weight:700;font-size:16px;user-select:none}
+#expr{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-size:16px;font-family:inherit;caret-color:var(--accent);padding:0}
+#expr::placeholder{color:#282828}
+/* Hotkey hint bar */
+#hintbar{display:none;padding:6px 16px;border-top:1px solid var(--border);background:#0c0c0c;flex-shrink:0;font-size:11px;color:#444;overflow-x:auto;white-space:nowrap}
+#hintbar.show{display:flex;gap:14px;flex-wrap:wrap}
+#hintbar .hk{color:#555}
+#hintbar .hk span{color:var(--accent);font-weight:600}
+/* Settings overlay */
+#settings{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:100;justify-content:center;align-items:center}
+#settings.show{display:flex}
+#spanel{background:#111;border:1px solid #222;border-radius:8px;padding:24px;width:520px;max-width:95vw;max-height:85vh;overflow-y:auto;font-size:13px}
+#spanel h2{color:var(--accent);font-size:14px;font-weight:700;letter-spacing:.06em;margin-bottom:16px}
+#spanel h3{color:#888;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;margin:16px 0 8px}
+.srow{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.srow label{color:#777;min-width:100px;font-size:12px}
+.srow .key{background:#1a1a1a;border:1px solid #2a2a2a;border-radius:3px;padding:2px 8px;color:var(--accent);font-size:12px;font-family:inherit;width:40px;text-align:center;outline:none}
+.srow .key:focus{border-color:var(--accent)}
+.srow .fn{color:var(--purple);font-size:12px}
+.srow .remove-btn{background:transparent;border:none;color:#444;cursor:pointer;font-size:14px;padding:0 4px;font-family:inherit}
+.srow .remove-btn:hover{color:var(--red)}
+#add-row{margin-top:8px}
+.sactions{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap}
+.sactions .btn{padding:5px 14px;font-size:12px}
+.sbtn-primary{background:var(--accent)!important;color:#000!important;border-color:var(--accent)!important;font-weight:700}
+.modifier-select{background:#1a1a1a;border:1px solid #2a2a2a;border-radius:3px;padding:2px 6px;color:var(--accent);font-size:12px;font-family:inherit;outline:none}
+.modifier-select:focus{border-color:var(--accent)}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div class="left">
+    <span class="title">⚡ Calc</span>
+    <button class="btn" id="degbtn" onclick="toggleDeg()">RAD</button>
+    <button class="btn" id="hintbtn" onclick="toggleHints()">KEYS</button>
+    <button class="btn" id="settingsbtn" onclick="openSettings()">SET</button>
+  </div>
+  <button class="btn-ghost" onclick="clearAll()">CLEAR</button>
+</div>
+
+<div id="hintbar"></div>
+
+<div id="history">
+  <div id="empty">
+    <div class="icon">⌨</div>
+    <div style="color:#333">Type an expression. Press Enter.</div>
+    <div class="sub">Hold modifier + key for quick functions. Press KEYS to see bindings.</div>
+  </div>
+</div>
+
+<div id="inputarea">
+  <div id="preview">&nbsp;</div>
+  <div id="inputrow">
+    <span class="prompt">›</span>
+    <input id="expr" type="text" placeholder="3.2 * sin(pi/4) + log(256, 2)" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" autofocus>
+  </div>
+</div>
+
+<div id="settings">
+  <div id="spanel">
+    <h2>⚡ Hotkey Configuration</h2>
+    <div style="margin-bottom:12px">
+      <label style="color:#777;font-size:12px">Modifier key: </label>
+      <select class="modifier-select" id="modifier-select" onchange="updateModifier(this.value)">
+        <option value="Alt">Alt</option>
+        <option value="Ctrl">Ctrl</option>
+      </select>
+    </div>
+    <h3>Key Bindings</h3>
+    <div id="bindings"></div>
+    <button class="btn" id="add-row" onclick="addBinding()">+ Add binding</button>
+    <div class="sactions">
+      <button class="btn sbtn-primary" onclick="saveSettings()">Save</button>
+      <button class="btn" onclick="closeSettings()">Cancel</button>
+      <button class="btn" onclick="exportConfig()">Export</button>
+      <button class="btn" onclick="document.getElementById('importfile').click()">Import</button>
+      <input type="file" id="importfile" accept=".json" style="display:none" onchange="importConfig(event)">
+      <button class="btn" style="margin-left:auto;color:var(--red)" onclick="resetDefaults()">Reset</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.0/math.min.js"></script>
+<script>
+// State
+let history = [];
+let histIdx = -1;
+let scope = {};
+let degMode = false;
+
+const DEFAULTS = {
+  modifier: "Alt",
+  keys: {
+    s: "sin(", c: "cos(", t: "tan(",
+    S: "asin(", C: "acos(", T: "atan(",
+    l: "log(", L: "log10(", 2: "log2(",
+    q: "sqrt(", b: "cbrt(", a: "abs(",
+    p: "pi", e: "e",
+    x: "exp(", f: "floor(", r: "round(",
+    n: "ans", d: "@deg", m: "@clear",
+  }
+};
+
+let config = loadConfig();
+
+function loadConfig() {
+  try {
+    const s = localStorage.getItem("calc_hotkeys");
+    if (s) { const c = JSON.parse(s); if (c.keys) return c; }
+  } catch(e) {}
+  return JSON.parse(JSON.stringify(DEFAULTS));
+}
+function saveConfig() {
+  localStorage.setItem("calc_hotkeys", JSON.stringify(config));
+}
+
+// DOM refs
+const exprEl = document.getElementById("expr");
+const histEl = document.getElementById("history");
+const emptyEl = document.getElementById("empty");
+const previewEl = document.getElementById("preview");
+const hintbar = document.getElementById("hintbar");
+
+// Deg mode
+function toggleDeg() {
+  degMode = !degMode;
+  const b = document.getElementById("degbtn");
+  b.textContent = degMode ? "DEG" : "RAD";
+  b.classList.toggle("on", degMode);
+  applyDegScope();
+  updatePreview();
+  exprEl.focus();
+}
+
+// Hints bar
+let hintsOn = false;
+function toggleHints() {
+  hintsOn = !hintsOn;
+  document.getElementById("hintbtn").classList.toggle("on", hintsOn);
+  hintbar.classList.toggle("show", hintsOn);
+  renderHints();
+  exprEl.focus();
+}
+function renderHints() {
+  if (!hintsOn) return;
+  const mod = config.modifier;
+  hintbar.innerHTML = Object.entries(config.keys)
+    .map(([k,v]) => {
+      const label = v.startsWith("@") ? v.slice(1) : v;
+      return `<span class="hk"><span>${mod}+${k}</span> ${label}</span>`;
+    }).join("");
+}
+
+// DEG mode - override math.js trig functions in scope
+const origTrig = {
+  sin: math.sin, cos: math.cos, tan: math.tan,
+  asin: math.asin, acos: math.acos, atan: math.atan,
+  sec: math.sec, csc: math.csc, cot: math.cot
+};
+const D2R = Math.PI / 180;
+const R2D = 180 / Math.PI;
+
+function applyDegScope() {
+  if (degMode) {
+    scope.sin = (x) => origTrig.sin(x * D2R);
+    scope.cos = (x) => origTrig.cos(x * D2R);
+    scope.tan = (x) => origTrig.tan(x * D2R);
+    scope.asin = (x) => origTrig.asin(x) * R2D;
+    scope.acos = (x) => origTrig.acos(x) * R2D;
+    scope.atan = (x) => origTrig.atan(x) * R2D;
+    scope.sec = (x) => origTrig.sec(x * D2R);
+    scope.csc = (x) => origTrig.csc(x * D2R);
+    scope.cot = (x) => origTrig.cot(x * D2R);
+  } else {
+    delete scope.sin; delete scope.cos; delete scope.tan;
+    delete scope.asin; delete scope.acos; delete scope.atan;
+    delete scope.sec; delete scope.csc; delete scope.cot;
+  }
+}
+
+function preprocess(raw) {
+  return raw.trim();
+}
+
+function fmt(r) {
+  if (r === undefined || r === null) return null;
+  if (typeof r === "object" && r.toString) {
+    const s = r.toString();
+    return s.length > 60 ? math.format(r, {precision:10}) : s;
+  }
+  if (typeof r === "number") {
+    if (Number.isInteger(r) && Math.abs(r) < 1e15) return r.toString();
+    return math.format(r, {precision:10});
+  }
+  return String(r);
+}
+
+// Preview
+function updatePreview() {
+  const v = exprEl.value.trim();
+  if (!v) { previewEl.classList.remove("show"); previewEl.innerHTML="&nbsp;"; return; }
+  try {
+    const r = math.evaluate(preprocess(v), scope);
+    const f = fmt(r);
+    if (f !== null) { previewEl.textContent = "= " + f; previewEl.classList.add("show"); }
+    else { previewEl.classList.remove("show"); previewEl.innerHTML="&nbsp;"; }
+  } catch(e) { previewEl.classList.remove("show"); previewEl.innerHTML="&nbsp;"; }
+}
+
+// Render history
+function renderHistory() {
+  const items = history.map((h,i) => {
+    let res = "";
+    if (h.error) res = `<div class="h-err">${esc(h.error)}</div>`;
+    else if (h.result !== null) res = `<div class="h-res" onclick="copyResult(${i})" title="Click to copy">${esc(h.result)}</div>`;
+    return `<div><div class="h-expr"><span class="prompt">›</span><span class="ex">${esc(h.expr)}</span></div>${res}</div>`;
+  }).join("");
+  if (history.length === 0) { emptyEl.style.display = ""; histEl.innerHTML = ""; histEl.appendChild(emptyEl); }
+  else { emptyEl.style.display = "none"; histEl.innerHTML = items; }
+  histEl.scrollTop = histEl.scrollHeight;
+}
+
+function esc(s) { const d=document.createElement("span"); d.textContent=s; return d.innerHTML; }
+
+function copyResult(i) {
+  if (history[i] && history[i].result) navigator.clipboard?.writeText(history[i].result);
+}
+
+// Evaluate
+function evaluate() {
+  const raw = exprEl.value.trim();
+  if (!raw) return;
+  let result = null, error = null;
+  try {
+    const r = math.evaluate(preprocess(raw), scope);
+    if (r !== undefined) { result = fmt(r); scope.ans = r; }
+    else result = "OK";
+  } catch(e) { error = (e.message||"Error").replace(/^Error:\s*/,""); }
+  history.push({expr: raw, result, error});
+  exprHistory.push(raw);
+  if (history.length > 200) history = history.slice(-200);
+  if (exprHistory.length > 200) exprHistory = exprHistory.slice(-200);
+  exprEl.value = "";
+  histIdx = -1;
+  updatePreview();
+  renderHistory();
+}
+
+// Input handling
+exprEl.addEventListener("input", updatePreview);
+exprEl.addEventListener("keydown", function(e) {
+  // Hotkeys with modifier
+  const mod = config.modifier;
+  const modPressed = (mod === "Alt" && e.altKey) || (mod === "Ctrl" && e.ctrlKey);
+  if (modPressed && config.keys[e.key]) {
+    e.preventDefault();
+    e.stopPropagation();
+    const ins = config.keys[e.key];
+    // Handle special actions
+    if (ins === "@clear") { this.value = ""; histIdx = -1; updatePreview(); return; }
+    if (ins === "@clearall") { clearAll(); return; }
+    if (ins === "@deg") { toggleDeg(); return; }
+    const start = this.selectionStart;
+    const end = this.selectionEnd;
+    const val = this.value;
+    this.value = val.slice(0, start) + ins + val.slice(end);
+    const cur = start + ins.length;
+    this.setSelectionRange(cur, cur);
+    updatePreview();
+    return;
+  }
+  if (e.key === "Enter") { e.preventDefault(); evaluate(); }
+  else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    if (exprHistory.length === 0) return;
+    histIdx = histIdx === -1 ? exprHistory.length - 1 : Math.max(0, histIdx - 1);
+    exprEl.value = exprHistory[histIdx];
+    updatePreview();
+  } else if (e.key === "ArrowDown") {
+    e.preventDefault();
+    if (histIdx === -1) return;
+    histIdx++;
+    if (histIdx >= exprHistory.length) { histIdx = -1; exprEl.value = ""; }
+    else exprEl.value = exprHistory[histIdx];
+    updatePreview();
+  } else if (e.key === "Escape") {
+    exprEl.value = ""; histIdx = -1; updatePreview();
+  }
+});
+
+// Keep focus
+document.body.addEventListener("click", (e) => {
+  if (!e.target.closest("#settings") && !e.target.closest("button") && !e.target.closest("select"))
+    exprEl.focus();
+});
+
+let exprHistory = []; // separate list for arrow-key recall, survives clearAll
+
+function clearAll() { history = []; scope = {}; applyDegScope(); renderHistory(); exprEl.focus(); }
+
+// Settings panel
+let tempKeys = {};
+let tempModifier = "";
+
+function openSettings() {
+  tempKeys = JSON.parse(JSON.stringify(config.keys));
+  tempModifier = config.modifier;
+  document.getElementById("modifier-select").value = tempModifier;
+  renderBindings();
+  document.getElementById("settings").classList.add("show");
+}
+function closeSettings() {
+  document.getElementById("settings").classList.remove("show");
+  exprEl.focus();
+}
+function updateModifier(v) { tempModifier = v; }
+
+function renderBindings() {
+  const el = document.getElementById("bindings");
+  el.innerHTML = Object.entries(tempKeys).map(([k,v]) =>
+    `<div class="srow">
+      <input class="key" maxlength="1" value="${esc(k)}" data-orig="${esc(k)}" onchange="renameKey(this)">
+      <span style="color:#555">→</span>
+      <input class="fn" style="background:#1a1a1a;border:1px solid #2a2a2a;border-radius:3px;padding:2px 8px;color:var(--purple);font-size:12px;font-family:inherit;width:120px;outline:none" value="${esc(v)}" data-key="${esc(k)}" onchange="updateFn(this)">
+      <button class="remove-btn" onclick="removeKey('${esc(k)}')">×</button>
+    </div>`
+  ).join("");
+}
+
+function renameKey(el) {
+  const oldK = el.dataset.orig;
+  const newK = el.value.trim();
+  if (!newK || (newK !== oldK && tempKeys[newK])) { el.value = oldK; return; }
+  const val = tempKeys[oldK];
+  delete tempKeys[oldK];
+  tempKeys[newK] = val;
+  renderBindings();
+}
+function updateFn(el) {
+  const k = el.dataset.key;
+  tempKeys[k] = el.value;
+}
+function removeKey(k) { delete tempKeys[k]; renderBindings(); }
+function addBinding() {
+  // Find unused letter
+  const used = new Set(Object.keys(tempKeys));
+  const letters = "abcdefghijklmnopqrstuvwxyz0123456789";
+  let nk = "?";
+  for (const ch of letters) if (!used.has(ch)) { nk = ch; break; }
+  tempKeys[nk] = "";
+  renderBindings();
+}
+
+function saveSettings() {
+  config.keys = JSON.parse(JSON.stringify(tempKeys));
+  config.modifier = tempModifier;
+  saveConfig();
+  renderHints();
+  closeSettings();
+}
+
+function resetDefaults() {
+  if (!confirm("Reset all hotkeys to defaults?")) return;
+  tempKeys = JSON.parse(JSON.stringify(DEFAULTS.keys));
+  tempModifier = DEFAULTS.modifier;
+  document.getElementById("modifier-select").value = tempModifier;
+  renderBindings();
+}
+
+function exportConfig() {
+  const blob = new Blob([JSON.stringify({modifier: tempModifier, keys: tempKeys}, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "calc-hotkeys.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function importConfig(ev) {
+  const f = ev.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = function() {
+    try {
+      const c = JSON.parse(r.result);
+      if (c.keys) {
+        tempKeys = c.keys;
+        tempModifier = c.modifier || "Alt";
+        document.getElementById("modifier-select").value = tempModifier;
+        renderBindings();
+      }
+    } catch(e) { alert("Invalid config file"); }
+  };
+  r.readAsText(f);
+  ev.target.value = "";
+}
+
+// Init
+applyDegScope();
+hintsOn = true;
+document.getElementById("hintbtn").classList.add("on");
+hintbar.classList.add("show");
+renderHistory();
+renderHints();
+</script>
+</body>
+</html>

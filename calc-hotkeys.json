@@ -1,0 +1,27 @@
+{
+  "modifier": "Alt",
+  "keys": {
+    "2": "log2(",
+    "s": "sin(",
+    "c": "cos(",
+    "t": "tan(",
+    "S": "asin(",
+    "C": "acos(",
+    "T": "atan(",
+    "l": "log(",
+    "L": "log10(",
+    "q": "sqrt(",
+    "b": "cbrt(",
+    "a": "abs(",
+    "p": "pi",
+    "e": "e",
+    "x": "exp(",
+    "f": "floor(",
+    "r": "round(",
+    "n": "ans",
+    "d": "@deg",
+    "m": "@clear",
+    "`": "@clearall",
+    "g": "det("
+  }
+}
