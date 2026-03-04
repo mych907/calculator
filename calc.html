@@ -234,6 +234,10 @@ function fmt(r) {
 function updatePreview() {
   const v = exprEl.value.trim();
   if (!v) { previewEl.classList.remove("show"); previewEl.innerHTML="&nbsp;"; return; }
+  // Don't preview assignments — evaluating them would mutate scope
+  if (/^[a-zA-Z_]\w*\s*=(?!=)/.test(v)) {
+    previewEl.classList.remove("show"); previewEl.innerHTML="&nbsp;"; return;
+  }
   try {
     const r = math.evaluate(preprocess(v), scope);
     const f = fmt(r);
